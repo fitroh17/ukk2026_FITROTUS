@@ -4,7 +4,7 @@ include 'config.php';
 
 if (isset($_GET['logout'])) {
     session_destroy();
-    header("Location: pengaduan.php");
+    header("Location: home.php");
     exit;
 }
 
@@ -87,11 +87,10 @@ if (isset($_GET['filter_kategori']) && !empty($_GET['filter_kategori'])) {
 if (isset($_GET['start_date']) && !empty($_GET['start_date']) && isset($_GET['end_date']) && !empty($_GET['end_date'])) {
     $start = $_GET['start_date'];
     $end = $_GET['end_date'];
-    // ID Format: ASP-timestamp. Ambil timestamp, convert ke date, lalu bandingkan.
     $sql .= " AND DATE(FROM_UNIXTIME(SUBSTRING(input_aspirasi.id_pelaporan, 5))) BETWEEN '$start' AND '$end'";
     $filterTextDate = date('d-m-Y', strtotime($start)) . " s/d " . date('d-m-Y', strtotime($end));
 }
-// Jika pilih tombol "Hari Ini"
+
 elseif (isset($_GET['filter']) && $_GET['filter'] == 'today') {
     $sql .= " AND DATE(FROM_UNIXTIME(SUBSTRING(input_aspirasi.id_pelaporan, 5))) = CURDATE()";
     $filterTextDate = date('d-m-Y');
@@ -113,7 +112,7 @@ elseif (isset($_GET['filter']) && $_GET['filter'] == 'today') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Admin - SMKN 12 MALANG</title>
+    <title>Dashboard Admin SMKN 12 MALANG</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
@@ -215,9 +214,8 @@ elseif (isset($_GET['filter']) && $_GET['filter'] == 'today') {
             .filter-row { flex-wrap: wrap; }
         }
 
-        /* --- CSS KHUSUS PRINT --- */
         @media print {
-            .sidebar, .stats-grid, .alert, .no-print { display: none !important; }
+            .sidebar, .stats-grid, .alert, .no-print { display: none !important; } 
             .action-container, .status-wrapper, .button-wrapper, .btn-table { display: none !important; }
             body { background: white; display: block; }
             .main-content { margin: 0; padding: 0; width: 100%; position: static; }
@@ -249,7 +247,6 @@ elseif (isset($_GET['filter']) && $_GET['filter'] == 'today') {
 
     <main class="main-content">
         
-        <!-- HEADER -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;" class="no-print">
             <h1>Daftar Pengaduan</h1>
             <a href="home.php" style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 15px; font-size: 0.9rem; background: #6c757d; color: white; border-radius: 6px; text-decoration: none;">
@@ -314,8 +311,6 @@ elseif (isset($_GET['filter']) && $_GET['filter'] == 'today') {
         <div class="print-header">
             <h2>Laporan Pengaduan Sekolah</h2>
             <p>SMKN 12 MALANG</p>
-            <p><strong>Periode: <?= $filterTextDate ?></strong></p>
-            <p><strong>Kategori: <?= $filterTextCat ?></strong></p>
         </div>
 
         <div class="table-container">

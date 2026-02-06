@@ -57,8 +57,8 @@ if (isset($_GET['logout'])) {
 }
 
 // --- 3. LOGIN ---
- $message = "";
- $msgType = "";
+$message = "";
+$msgType = "";
 if (isset($_POST['login_action'])) {
     $username = $_POST['username'];
     $password = $_POST['password'];
@@ -73,20 +73,32 @@ if (isset($_POST['login_action'])) {
     }
 }
 
-// --- 4. AMBIL DATA UNTUK TABEL RIWAYAT ---
- $sql = "SELECT input_aspirasi.*, aspirasi.status 
-        FROM input_aspirasi 
-        LEFT JOIN aspirasi ON input_aspirasi.id_pelaporan = aspirasi.id_aspirasi 
-        ORDER BY input_aspirasi.id_pelaporan DESC";
+// --- 4. AMBIL DATA UNTUK TABEL RIWAYAT BERDASARKAN NIS ---
+$data = [];
+$filterNIS = '';
 
-try {
-    $stmt = $pdo->query($sql);
-    $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
-    $data = []; 
+// Cek apakah ada filter NIS dari form
+if (isset($_POST['filter_nis']) || isset($_GET['nis'])) {
+    $filterNIS = trim($_POST['cari_nis'] ?? $_GET['nis'] ?? '');
+    
+    if ($filterNIS) {
+        $sql = "SELECT input_aspirasi.*, aspirasi.status 
+                FROM input_aspirasi 
+                LEFT JOIN aspirasi ON input_aspirasi.id_pelaporan = aspirasi.id_aspirasi 
+                WHERE input_aspirasi.nis = ?
+                ORDER BY input_aspirasi.id_pelaporan DESC";
+        
+        try {
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([$filterNIS]);
+            $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $data = []; 
+        }
+    }
 }
 
- $categoryMap = [
+$categoryMap = [
     '1' => 'Kelistrikan',
     '2' => 'Meubelair',
     '3' => 'Kebersihan',
@@ -147,6 +159,15 @@ try {
         .btn-submit { background-color: var(--primary-color); color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 1rem; font-weight: bold; transition: 0.3s; }
         .btn-submit:hover { background-color: var(--secondary-color); transform: translateY(-2px); }
 
+        /* Filter Search Box */
+        .filter-box { background: var(--accent-bg); padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; }
+        .filter-form { display: flex; gap: 10px; align-items: flex-end; }
+        .filter-form .form-group { margin-bottom: 0; flex: 1; }
+        .btn-filter { background-color: var(--primary-color); color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: bold; transition: 0.3s; white-space: nowrap; }
+        .btn-filter:hover { background-color: var(--secondary-color); }
+        .btn-reset { background-color: #6c757d; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: bold; transition: 0.3s; white-space: nowrap; }
+        .btn-reset:hover { background-color: #5a6268; }
+
         .table-responsive { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
         th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #f1f5f9; }
@@ -172,10 +193,14 @@ try {
         .toast.error { border-left-color: var(--danger); }
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
+        .info-message { background: #e3f2fd; border-left: 4px solid #2196f3; padding: 12px 16px; border-radius: 4px; margin-bottom: 1rem; font-size: 0.9rem; color: #1565c0; }
+
         @media (max-width: 768px) {
             .container { grid-template-columns: 1fr; }
             header { flex-direction: column; text-align: center; gap: 15px; }
             .header-brand { flex-direction: column; gap: 5px; }
+            .filter-form { flex-direction: column; }
+            .btn-filter, .btn-reset { width: 100%; }
         }
     </style>
 </head>
@@ -213,7 +238,6 @@ try {
         <section class="card">
             <div class="card-title">Formulir Pengaduan</div>
             
-            <!-- PERBAIKAN PENTING: ACTION DIKOSONGKAN AGAR MENGIRIM KE FILE INI SENDIRI -->
             <form action="" method="POST">
                 <input type="hidden" name="kirim_pengaduan" value="true">
                 
@@ -270,22 +294,44 @@ try {
             </form>
         </section>
 
-        <!-- RIWAYAT LAPORAN (UPDATE TAMPILAN LOKASI) -->
+        <!-- RIWAYAT LAPORAN DENGAN FILTER NIS -->
         <section class="card">
-            <div class="card-title">Riwayat Laporan</div>
+            <div class="card-title">Riwayat Laporan Saya</div>
+            
+            <!-- FILTER BOX -->
+            <div class="filter-box">
+                <form method="POST" class="filter-form">
+                    <input type="hidden" name="filter_nis" value="true">
+                    <div class="form-group">
+                        <label for="cari_nis">Masukkan NIS Anda</label>
+                        <input type="number" name="cari_nis" class="form-control" placeholder="Contoh: 12345" value="<?= htmlspecialchars($filterNIS) ?>" required>
+                    </div>
+                    <button type="submit" class="btn-filter"><i class="fas fa-search"></i> Cari Laporan</button>
+                    <?php if($filterNIS): ?>
+                        <a href="pengaduan.php" class="btn-reset" style="text-decoration: none; display: inline-block; text-align: center;"><i class="fas fa-redo"></i> Reset</a>
+                    <?php endif; ?>
+                </form>
+            </div>
+
+            <?php if($filterNIS && count($data) > 0): ?>
+                <div class="info-message">
+                    <i class="fas fa-info-circle"></i> Menampilkan <strong><?= count($data) ?></strong> laporan untuk NIS: <strong><?= htmlspecialchars($filterNIS) ?></strong>
+                </div>
+            <?php endif; ?>
+
             <div class="table-responsive">
                 <table>
                     <thead>
                         <tr>
                             <th>ID</th>
-                            <th>Siswa</th>
-                            <th>Lokasi</th> <!-- KOLOM BARU -->
+                            <th>Nama</th>
+                            <th>Lokasi</th>
                             <th>Kategori</th>
                             <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if(count($data) > 0): ?>
+                        <?php if($filterNIS && count($data) > 0): ?>
                             <?php foreach($data as $row): 
                                 // Logika Status
                                 $badgeClass = 'bg-pending';
@@ -321,8 +367,10 @@ try {
                                 <td><span class="badge <?= $badgeClass ?>"><?= $displayStatus ?></span></td>
                             </tr>
                             <?php endforeach; ?>
+                        <?php elseif($filterNIS && count($data) == 0): ?>
+                            <tr><td colspan="5" style="text-align:center; color: #888; padding: 20px;">Tidak ada laporan ditemukan untuk NIS: <strong><?= htmlspecialchars($filterNIS) ?></strong></td></tr>
                         <?php else: ?>
-                            <tr><td colspan="5" style="text-align:center; color: #888; padding: 20px;">Belum ada laporan masuk.</td></tr>
+                            <tr><td colspan="5" style="text-align:center; color: #888; padding: 20px;"><i class="fas fa-search"></i> Masukkan NIS Anda untuk melihat riwayat laporan</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
